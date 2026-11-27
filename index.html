@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>QR Skener</title>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 14px;
+      background: #0f172a;
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, sans-serif;
+      display: flex;
+      justify-content: center;
+      min-height: 100vh;
+    }
+    .box { width: 100%; max-width: 460px; }
+    h1 { margin: 0 0 6px; font-size: 18px; }
+    .sub { color: #94a3b8; font-size: 12px; margin-bottom: 12px; }
+    #qr-reader {
+      width: 100%;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #1e293b;
+      border: 2px solid #334155;
+    }
+    .controls { display: flex; gap: 8px; margin-top: 10px; }
+    button {
+      flex: 1;
+      min-height: 46px;
+      padding: 10px 14px;
+      border: none;
+      border-radius: 9px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-torch { background: #f59e0b; color: #fff; }
+    .btn-close { background: #334155; color: #f8fafc; }
+    #status {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: #1e293b;
+      font-size: 13px;
+      color: #cbd5e1;
+      text-align: center;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h1>📷 Sken měřidla / OM</h1>
+    <div class="sub">Namiřte na QR nebo čárový kód</div>
+    <div id="qr-reader"></div>
+
+    <div class="controls">
+      <button id="torch-btn" type="button" class="btn-torch hidden" onclick="toggleTorch()">
+        🔦 Přisvětlit
+      </button>
+      <button type="button" class="btn-close" onclick="window.close()">
+        Zavřít
+      </button>
+    </div>
+
+    <div id="status">Spouštím zadní kameru…</div>
+  </div>
+
+  <script>
+    let qr = null;
+    let torchOn = false;
+    let done = false;
+
+    function setStatus(text) {
+      document.getElementById('status').textContent = text;
+    }
+
+    function toggleTorch() {
+      if (!qr || typeof qr.applyVideoConstraints !== 'function') return;
+      torchOn = !torchOn;
+      qr.applyVideoConstraints({ advanced: [{ torch: torchOn }] })
+        .then(() => {
+          const btn = document.getElementById('torch-btn');
+          btn.textContent = torchOn ? '🔦 Zhasnout' : '🔦 Přisvětlit';
+          btn.style.background = torchOn ? '#d97706' : '#f59e0b';
+        })
+        .catch(() => {
+          torchOn = !torchOn;
+          setStatus('Přisvětlení není na tomto telefonu podporováno.');
+        });
+    }
+
+    function onSuccess(decodedText) {
+      const code = String(decodedText || '').trim();
+      if (!code || done) return;
+      done = true;
+
+      if (navigator.vibrate) navigator.vibrate(70);
+      setStatus('✓ Načteno: ' + code);
+
+      if (window.opener) {
+        window.opener.postMessage({ type: 'NOVA_QR_SCAN', code: code }, '*');
+      }
+
+      const stop = qr ? qr.stop().catch(() => {}) : Promise.resolve();
+      stop.then(() => {
+        window.close();
+      });
+    }
+
+    window.addEventListener('load', () => {
+      qr = new Html5Qrcode('qr-reader');
+      qr.start(
+        { facingMode: 'environment' },
+        { fps: 12, qrbox: { width: 250, height: 250 } },
+        onSuccess,
+        () => {}
+      )
+      .then(() => {
+        setStatus('Kamera běží — namiřte na kód…');
+        document.getElementById('torch-btn').classList.remove('hidden');
+      })
+      .catch(err => {
+        setStatus('Chyba kamery: ' + (err && err.message ? err.message : err));
+      });
+    });
+  </script>
+</body>
+</html>
