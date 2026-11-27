@@ -49,6 +49,13 @@
       color: #cbd5e1;
       text-align: center;
     }
+    #offline-ready {
+      margin-top: 8px;
+      font-size: 11px;
+      color: #34d399;
+      text-align: center;
+      min-height: 16px;
+    }
     .hidden { display: none !important; }
   </style>
 </head>
@@ -68,12 +75,22 @@
     </div>
 
     <div id="status">Spouštím zadní kameru…</div>
+    <div id="offline-ready"></div>
   </div>
 
   <script>
     let qr = null;
     let torchOn = false;
     let done = false;
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js')
+        .then(() => {
+          const el = document.getElementById('offline-ready');
+          if (el) el.textContent = '✓ Offline režim čtečky je připraven';
+        })
+        .catch(() => {});
+    }
 
     function setStatus(text) {
       document.getElementById('status').textContent = text;
@@ -113,6 +130,11 @@
     }
 
     window.addEventListener('load', () => {
+      if (typeof Html5Qrcode === 'undefined') {
+        setStatus('Knihovna čtečky není stažena — otevřete čtečku jednou na signálu.');
+        return;
+      }
+
       qr = new Html5Qrcode('qr-reader');
       qr.start(
         { facingMode: 'environment' },
